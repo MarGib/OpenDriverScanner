@@ -1,3 +1,4 @@
 wmi
 pywin32
 tabulate
+requests

@@ -4,6 +4,7 @@ from tabulate import tabulate
 import csv
 import urllib.parse
 import re
+import requests
 
 
 def shorten(text, max_len=40):
@@ -11,11 +12,35 @@ def shorten(text, max_len=40):
 
 
 def clean_device_id_for_search(device_id):
-    # Usuń GUID-y i śmieciowe końcówki z Volume ID itp.
-    clean_id = re.sub(r"[{}\\]", " ", device_id)  # usuń \ i {}
-    clean_id = re.sub(r"[^\w\s.-]", "", clean_id)  # tylko znaki bezpieczne
-    clean_id = re.sub(r"\s+", " ", clean_id).strip()  # uporządkuj spacje
-    return clean_id[:100]  # ogranicz długość
+    patterns = [
+        r"VEN_[0-9A-F]{4}&DEV_[0-9A-F]{4}",
+        r"VID_[0-9A-F]{4}&PID_[0-9A-F]{4}",
+        r"BTHENUM\\DEV_[0-9A-F]+",
+        r"DEV_[0-9A-F]+",
+        r"VID_[0-9A-F]+",
+        r"PID_[0-9A-F]+",
+        r"USB\\VID_[0-9A-F]{4}&PID_[0-9A-F]{4}"
+    ]
+    for pat in patterns:
+        match = re.search(pat, device_id, re.IGNORECASE)
+        if match:
+            return match.group(0)
+
+    clean_id = re.sub(r"[{}\\]", " ", device_id)
+    clean_id = re.sub(r"[^\w\s.-]", "", clean_id)
+    clean_id = re.sub(r"\s+", " ", clean_id).strip()
+    return clean_id[:100]
+
+
+def check_catalog_has_results(search_term):
+    url = f"https://www.catalog.update.microsoft.com/Search.aspx?q={urllib.parse.quote_plus(search_term)}"
+    try:
+        response = requests.get(url, timeout=10)
+        if "did not return any results" in response.text:
+            return False
+    except Exception:
+        pass
+    return True
 
 
 def main():
@@ -44,6 +69,9 @@ def main():
         encoded_id = urllib.parse.quote_plus(search_term)
         catalog_link = f"https://www.catalog.update.microsoft.com/Search.aspx?q={encoded_id}"
 
+        if not check_catalog_has_results(search_term):
+            catalog_link += " (Brak w Katalogu)"
+
         table_data.append([
             name,
             shorten(device_id, 40),
@@ -57,7 +85,6 @@ def main():
 
     print(tabulate(table_data, headers=headers, tablefmt="fancy_grid", stralign="left"))
 
-    # Export to CSV
     with open("drivers_full_report.csv", "w", newline='', encoding="utf-8") as csvfile:
         writer = csv.writer(csvfile)
         writer.writerow(headers)
