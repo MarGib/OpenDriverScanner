@@ -13,3 +13,11 @@ OpenDriverScaner is a lightweight tool that scans your Windows system for outdat
 
 ## License
 MIT (or GPLv3 – TBD)
+
+## How to use it?
+
+Install required packages:
+
+```python
+pip install -r requirements.txt
+```
