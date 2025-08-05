@@ -1,0 +1,4 @@
+device_id_fragment,latest_version,latest_date,source
+VEN_8086&DEV_A0E0,2151.1.42.0,2023-11-05,Intel
+PCI\\VEN_10EC&DEV_8168,10.54.327.2023,2023-03-27,Realtek
+BTHENUM,10.0.22621.1,2022-04-15,Microsoft
