@@ -36,11 +36,24 @@ def check_catalog_has_results(search_term):
     url = f"https://www.catalog.update.microsoft.com/Search.aspx?q={urllib.parse.quote_plus(search_term)}"
     try:
         response = requests.get(url, timeout=10)
-        if "did not return any results" in response.text:
-            return False
+        content = response.text.lower()
+
+        no_results_indicators = [
+            "nie odnaleziono żadnych wyników",
+            "did not return any results",
+            "no driver updates were found",
+            "no results found"
+        ]
+
+        if any(phrase in content for phrase in no_results_indicators):
+            return False, url
+
+        if "noresulttext" in content or "search.aspx" in url and "searchresultsgridcontainer" not in content:
+            return False, url
+
+        return True, url
     except Exception:
-        pass
-    return True
+        return False, url
 
 
 def main():
@@ -50,7 +63,7 @@ def main():
 
     headers = [
         "Device Name", "Device ID", "Your Version", "Latest Version",
-        "Comparison", "Driver Date", "Source", "Catalog Link"
+        "Comparison", "Driver Date", "Source", "Catalog Link", "In Catalog", "Search Term"
     ]
 
     table_data = []
@@ -66,11 +79,14 @@ def main():
         comparison, latest_version, source = compare_versions(dev, db)
 
         search_term = clean_device_id_for_search(device_id)
-        encoded_id = urllib.parse.quote_plus(search_term)
-        catalog_link = f"https://www.catalog.update.microsoft.com/Search.aspx?q={encoded_id}"
-
-        if not check_catalog_has_results(search_term):
-            catalog_link += " (Brak w Katalogu)"
+        if not search_term or any(
+            search_term.lower().startswith(prefix) for prefix in ["storage", "volume", "root", "swd computer", "swd msrras"]
+        ):
+            catalog_status = "⚠️ N/D"
+            catalog_link = "-"
+        else:
+            found, catalog_link = check_catalog_has_results(search_term)
+            catalog_status = "✅ Tak" if found else "❌ Nie"
 
         table_data.append([
             name,
@@ -80,7 +96,9 @@ def main():
             comparison,
             driver_date,
             source or "-",
-            catalog_link
+            catalog_link,
+            catalog_status,
+            search_term
         ])
 
     print(tabulate(table_data, headers=headers, tablefmt="fancy_grid", stralign="left"))

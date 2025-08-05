@@ -21,3 +21,8 @@ Install required packages:
 ```python
 pip install -r requirements.txt
 ```
+
+## How to run it ?
+```python
+python .\main.py
+```
